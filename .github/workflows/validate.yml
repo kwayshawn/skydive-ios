@@ -29,22 +29,26 @@ jobs:
       - run: swift test
       - run: swift test --package-path Runtime
       - run: python3 Scripts/test-bootstrap.py
+      - name: Check the shared iOS build script
+        run: bash -n Scripts/ci-ios.sh
+      - name: Explain the build result
+        if: always()
+        run: |
+          echo 'The core job only runs portable checks. For an iPhone archive, look for a successful ios-build and the unsigned-cell-use-demo artifact.' >> "$GITHUB_STEP_SUMMARY"
+          echo "If no Mac is assigned, use the [independent Xcode 27 build]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/Docs/cloud-build.md)." >> "$GITHUB_STEP_SUMMARY"
   ios-build:
-    # Compile on GitHub's documented Xcode 27 preview image; no signing secrets.
-    # Deliberately opt-in because macOS minutes may count against the account.
-    if: github.event_name == 'workflow_dispatch'
+    # Opt in manually or with [build-ios] on a matching main-branch push.
+    # PRs and routine pushes never request a Mac.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build-ios]'))
+    needs: core
     runs-on: xcode-27
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare build tools
-        run: |
-          brew install xcodegen ripgrep
-          if ! command -v rustup >/dev/null 2>&1; then
-            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh
-            sh /tmp/rustup-init.sh -y --profile minimal --no-modify-path
-          fi
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-      - run: bash Scripts/build-macos.sh
+        with:
+          persist-credentials: false
+      - name: Build and verify the unsigned iPhone app
+        run: bash Scripts/ci-ios.sh
       - name: Preserve synthetic OCR fixture on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -54,7 +58,6 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
-        if: always() && !cancelled()
         with:
           name: unsigned-cell-use-demo
           path: .build/cell-use-demo-unsigned.ipa
