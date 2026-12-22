@@ -1,8 +1,8 @@
-name: Validate cell-use
+name: Skydive WireGuard (experimental)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [experimental/wireguard]
     paths:
       - Runtime/**
       - Examples/**
@@ -34,10 +34,10 @@ jobs:
       - name: Explain the build result
         if: always()
         run: |
-          echo 'The core job only runs portable checks. For an iPhone archive, look for a successful ios-build and the unsigned-cell-use-demo artifact.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'The core job only runs portable checks. For an iPhone archive, look for a successful ios-build and the skydive-wireguard-unsigned artifact.' >> "$GITHUB_STEP_SUMMARY"
           echo "If no Mac is assigned, use the [independent Xcode 27 build]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/Docs/cloud-build.md)." >> "$GITHUB_STEP_SUMMARY"
   ios-build:
-    # Opt in manually or with [build-ios] on a matching main-branch push.
+    # Opt in manually or with [build-ios] on a matching experimental branch push.
     # PRs and routine pushes never request a Mac.
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build-ios]'))
     needs: core
@@ -59,6 +59,6 @@ jobs:
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
-          name: unsigned-cell-use-demo
-          path: .build/cell-use-demo-unsigned.ipa
+          name: skydive-wireguard-unsigned
+          path: .build/skydive-wireguard-unsigned.ipa
           if-no-files-found: error

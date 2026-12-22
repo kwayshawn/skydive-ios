@@ -32,12 +32,14 @@ with ZipFile(sys.argv[1]) as archive:
     if corrupt is not None:
         raise SystemExit(f"Corrupt IPA member: {corrupt}")
     root = "Payload/CellUseDemo.app/"
+    if any("GlideTunnel.appex" in name for name in archive.namelist()):
+        raise SystemExit("Unexpected embedded tunnel in the external WireGuard build")
     for entry in (
         "Info.plist", "CellUseDemo",
-        "PlugIns/GlideTunnel.appex/GlideTunnel",
         "PlugIns/SkydiveActivity.appex/SkydiveActivity",
     ):
         if archive.getinfo(root + entry).file_size == 0:
             raise SystemExit(f"Empty IPA member: {entry}")
-print("Verified unsigned Skydive IPA with both app extensions. Signing is still required.")
+print("Verified unsigned Skydive WireGuard IPA without the embedded tunnel. Signing is still required.")
 PY
+mv "$ipa" .build/skydive-wireguard-unsigned.ipa
