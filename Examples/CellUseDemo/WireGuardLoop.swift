@@ -68,20 +68,35 @@ private struct ExportPicker: UIViewControllerRepresentable {
 }
 
 struct WireGuardExport: View {
-    @State private var url: URL?
-    @State private var exporting = false
+    private struct ExportFile: Identifiable {
+        let id = UUID()
+        let url: URL
+    }
+
+    @State private var selection: ExportFile?
+    @State private var temporaryFile: URL?
     @State private var failed = false
+
     var body: some View {
         VStack(spacing:8) {
             Button("Export SkyDive.conf") {
-                do { url = try WireGuardLoop.exportURL(); exporting = true }
-                catch { failed = true }
+                failed = false
+                do {
+                    let file = try WireGuardLoop.exportURL()
+                    temporaryFile = file
+                    selection = ExportFile(url: file)
+                } catch {
+                    failed = true
+                }
             }.buttonStyle(.bordered)
             Text("Save to On My iPhone. Import in WireGuard, then delete the file. It contains a private key.").font(.footnote)
             if failed { Text("Unlock your phone and try exporting again.").foregroundStyle(.red) }
-        }.sheet(isPresented:$exporting,onDismiss:{
-            if let url { try? FileManager.default.removeItem(at:url) }
-            url = nil
-        }) { if let url { ExportPicker(url:url) } }
+        }
+        .sheet(item: $selection, onDismiss: {
+            if let temporaryFile { try? FileManager.default.removeItem(at: temporaryFile) }
+            temporaryFile = nil
+        }) { file in
+            ExportPicker(url: file.url)
+        }
     }
 }
